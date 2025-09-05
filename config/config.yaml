@@ -1,0 +1,415 @@
+# =============================================================================
+# Stock Prediction System - Main Configuration
+# =============================================================================
+
+# Application Settings
+app:
+  name: "Stock Prediction System"
+  version: "1.0.0"
+  environment: "${ENVIRONMENT:-development}"
+  debug: ${DEBUG:-false}
+  timezone: "UTC"
+
+# Data Providers Configuration
+providers:
+  alphavantage:
+    name: "Alpha Vantage"
+    base_url: "https://www.alphavantage.co/query"
+    rate_limit: 5  # requests per minute
+    timeout: 30
+    retry_attempts: 3
+    supported_intervals:
+      - "1min"
+      - "5min"
+      - "15min"
+      - "30min"
+      - "60min"
+      - "daily"
+    
+  polygon:
+    name: "Polygon.io"
+    base_url: "https://api.polygon.io"
+    rate_limit: 5
+    timeout: 30
+    retry_attempts: 3
+    supported_intervals:
+      - "1min"
+      - "5min"
+      - "15min"
+      - "30min"
+      - "1hour"
+      - "1day"
+  
+  finnhub:
+    name: "Finnhub"
+    base_url: "https://finnhub.io/api/v1"
+    rate_limit: 60
+    timeout: 30
+    retry_attempts: 3
+    supported_intervals:
+      - "1"
+      - "5"
+      - "15"
+      - "30"
+      - "60"
+      - "D"
+
+# Data Configuration
+data:
+  # Symbols to track
+  symbols:
+    - "AAPL"
+    - "GOOGL"
+    - "MSFT"
+    - "AMZN"
+    - "TSLA"
+    - "NVDA"
+    - "META"
+    - "NFLX"
+    - "AMD"
+    - "INTC"
+  
+  # Timeframes
+  timeframes:
+    - "1min"
+    - "5min"
+    - "15min"
+    - "30min"
+    - "1hour"
+    - "1day"
+  
+  # Data retention policies
+  retention:
+    raw_data_days: 30
+    curated_data_days: 365
+    features_data_days: 365
+    predictions_days: 90
+  
+  # Data quality thresholds
+  quality:
+    max_missing_percentage: 5.0
+    max_outlier_percentage: 1.0
+    min_volume_threshold: 1000
+    price_change_threshold: 0.2  # 20% max daily change
+
+# S3 Storage Configuration
+storage:
+  s3:
+    bucket: "${S3_BUCKET}"
+    prefix: "${S3_PREFIX:-stockpred}"
+    
+    # Partitioning scheme
+    partitions:
+      raw: "raw/provider={provider}/symbol={symbol}/date={date}"
+      curated: "curated/timeframe={timeframe}/symbol={symbol}/date={date}"
+      features: "features/timeframe={timeframe}/symbol={symbol}/version={version}"
+      models: "models/{model_type}/version={version}"
+    
+    # File formats
+    formats:
+      raw: "parquet"
+      curated: "parquet"
+      features: "parquet"
+      compression: "snappy"
+
+# Database Configuration
+database:
+  postgres:
+    host: "${DB_HOST}"
+    port: ${DB_PORT:-5432}
+    database: "${DB_NAME}"
+    username: "${DB_USER}"
+    password: "${DB_PASSWORD}"
+    ssl_mode: "${DB_SSL_MODE:-disable}"
+    
+    # Connection pool settings
+    pool:
+      size: ${DB_POOL_SIZE:-10}
+      max_overflow: ${DB_MAX_OVERFLOW:-20}
+      timeout: ${DB_POOL_TIMEOUT:-30}
+      recycle: 3600
+    
+    # Table configurations
+    tables:
+      symbols: "symbols"
+      prices: "prices"
+      features: "features"
+      predictions: "predictions"
+      model_metrics: "model_metrics"
+      data_quality: "data_quality_checks"
+
+# ETL Configuration
+etl:
+  # Processing settings
+  batch_size: ${ETL_BATCH_SIZE:-1000}
+  parallel_workers: ${ETL_PARALLEL_WORKERS:-4}
+  
+  # Schedule (cron format)
+  schedule: "${ETL_SCHEDULE:-0 2 * * *}"  # Daily at 2 AM UTC
+  
+  # Technical indicators to compute
+  indicators:
+    - name: "sma"
+      periods: [5, 10, 20, 50, 200]
+    - name: "ema"
+      periods: [12, 26]
+    - name: "rsi"
+      period: 14
+    - name: "macd"
+      fast: 12
+      slow: 26
+      signal: 9
+    - name: "bollinger_bands"
+      period: 20
+      std_dev: 2
+    - name: "stochastic"
+      k_period: 14
+      d_period: 3
+    - name: "atr"
+      period: 14
+    - name: "obv"
+    - name: "vwap"
+
+# Machine Learning Configuration
+ml:
+  # Model architecture
+  model:
+    type: "lstm"  # lstm, gru, or transformer
+    sequence_length: ${ML_SEQUENCE_LENGTH:-60}
+    prediction_horizon: ${ML_PREDICTION_HORIZON:-1}
+    
+    # LSTM/GRU specific
+    lstm_units: ${ML_LSTM_UNITS:-50}
+    dropout_rate: ${ML_DROPOUT_RATE:-0.2}
+    dense_units: ${ML_DENSE_UNITS:-25}
+    
+    # Training parameters
+    batch_size: ${ML_BATCH_SIZE:-32}
+    epochs: ${ML_EPOCHS:-100}
+    learning_rate: ${ML_LEARNING_RATE:-0.001}
+    validation_split: 0.2
+    
+    # Early stopping
+    early_stopping:
+      patience: 10
+      min_delta: 0.001
+      restore_best_weights: true
+    
+    # Learning rate scheduling
+    lr_scheduler:
+      factor: 0.5
+      patience: 5
+      min_lr: 0.0001
+  
+  # Feature engineering
+  features:
+    # Price features
+    price_features:
+      - "open"
+      - "high"
+      - "low"
+      - "close"
+      - "volume"
+      - "adj_close"
+    
+    # Technical indicators
+    technical_features:
+      - "sma_5"
+      - "sma_10"
+      - "sma_20"
+      - "sma_50"
+      - "ema_12"
+      - "ema_26"
+      - "rsi"
+      - "macd"
+      - "macd_signal"
+      - "bb_upper"
+      - "bb_lower"
+      - "atr"
+      - "obv"
+      - "vwap"
+    
+    # Derived features
+    derived_features:
+      - "returns"
+      - "log_returns"
+      - "volatility"
+      - "price_change_pct"
+      - "volume_change_pct"
+    
+    # Scaling
+    scaling:
+      method: "minmax"  # minmax, standard, robust
+      feature_range: [0, 1]
+  
+  # Training configuration
+  training:
+    # Walk-forward validation
+    walk_forward:
+      enabled: true
+      train_size: 0.8
+      step_size: 30  # days
+      min_train_size: 252  # 1 year of trading days
+    
+    # Cross-validation
+    cross_validation:
+      enabled: false
+      folds: 5
+      shuffle: false
+    
+    # Retraining schedule
+    retrain:
+      interval_hours: ${ML_RETRAIN_INTERVAL_HOURS:-24}
+      min_samples: ${ML_MIN_TRAINING_SAMPLES:-1000}
+      performance_threshold: 0.05  # Retrain if MAE increases by 5%
+  
+  # Model evaluation metrics
+  metrics:
+    - "mae"
+    - "mse"
+    - "rmse"
+    - "mape"
+    - "r2"
+    - "directional_accuracy"
+
+# API Configuration
+api:
+  # Server settings
+  host: "${API_HOST:-0.0.0.0}"
+  port: ${API_PORT:-8000}
+  workers: ${API_WORKERS:-4}
+  reload: ${API_RELOAD:-false}
+  
+  # Authentication
+  auth:
+    jwt_secret: "${JWT_SECRET}"
+    jwt_algorithm: "${JWT_ALGORITHM:-HS256}"
+    jwt_expire_minutes: ${JWT_EXPIRE_MINUTES:-1440}
+    
+    # API Key authentication
+    api_key_header: "${API_KEY_HEADER:-X-API-Key}"
+    api_key: "${API_KEY}"
+  
+  # Rate limiting
+  rate_limit:
+    requests: ${RATE_LIMIT_REQUESTS:-100}
+    window: ${RATE_LIMIT_WINDOW:-60}  # seconds
+    
+    # Per-endpoint limits
+    endpoints:
+      "/prices": 50
+      "/features": 30
+      "/predict": 20
+  
+  # CORS settings
+  cors:
+    origins: "${CORS_ORIGINS:-*}"
+    methods: "${CORS_METHODS:-GET,POST,PUT,DELETE,OPTIONS}"
+    headers: "${CORS_HEADERS:-*}"
+  
+  # Pagination
+  pagination:
+    default_limit: 100
+    max_limit: 1000
+
+# Monitoring Configuration
+monitoring:
+  # Logging
+  logging:
+    level: "${LOG_LEVEL:-INFO}"
+    format: "${LOG_FORMAT:-json}"
+    file: "${LOG_FILE:-/app/logs/app.log}"
+    
+    # Log rotation
+    rotation:
+      max_size: "100MB"
+      backup_count: 5
+  
+  # Metrics
+  metrics:
+    enabled: ${METRICS_ENABLED:-true}
+    port: ${METRICS_PORT:-9100}
+    path: "/metrics"
+    
+    # Custom metrics
+    custom:
+      - name: "data_ingestion_rate"
+        type: "counter"
+        description: "Number of data points ingested"
+      - name: "model_prediction_latency"
+        type: "histogram"
+        description: "Time taken for model predictions"
+      - name: "data_quality_score"
+        type: "gauge"
+        description: "Data quality score (0-1)"
+  
+  # Health checks
+  health:
+    interval: ${HEALTH_CHECK_INTERVAL:-30}
+    timeout: ${HEALTH_CHECK_TIMEOUT:-10}
+    
+    # Service dependencies
+    dependencies:
+      - name: "postgres"
+        type: "database"
+        critical: true
+      - name: "redis"
+        type: "cache"
+        critical: false
+      - name: "s3"
+        type: "storage"
+        critical: true
+  
+  # Alerting
+  alerts:
+    # Data quality alerts
+    data_quality:
+      missing_data_threshold: 10  # percentage
+      outlier_threshold: 5  # percentage
+      
+    # Model performance alerts
+    model_performance:
+      mae_threshold: 0.1
+      accuracy_threshold: 0.6
+      
+    # System alerts
+    system:
+      cpu_threshold: 80  # percentage
+      memory_threshold: 85  # percentage
+      disk_threshold: 90  # percentage
+
+# Ingestion Configuration
+ingestion:
+  # Schedule settings
+  interval_seconds: ${INGESTION_INTERVAL_SECONDS:-300}  # 5 minutes
+  batch_size: ${INGESTION_BATCH_SIZE:-100}
+  
+  # Retry configuration
+  retry:
+    max_attempts: ${INGESTION_MAX_RETRIES:-3}
+    delay_seconds: ${INGESTION_RETRY_DELAY:-60}
+    backoff_factor: 2
+  
+  # Buffer settings
+  buffer:
+    max_size: 10000
+    flush_interval: 60  # seconds
+    flush_threshold: 1000  # records
+  
+  # Data validation
+  validation:
+    required_fields:
+      - "timestamp"
+      - "open"
+      - "high"
+      - "low"
+      - "close"
+      - "volume"
+    
+    # Value constraints
+    constraints:
+      price_min: 0.01
+      price_max: 100000
+      volume_min: 0
+      volume_max: 1000000000
+
